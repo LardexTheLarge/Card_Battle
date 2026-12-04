@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Internal planning docs (committed intentionally, see docs/riftfall-arena-plan.md)
+docs/riftfall-arena-plan.md
