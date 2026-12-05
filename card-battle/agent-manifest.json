@@ -1,0 +1,80 @@
+{
+  "brand": "Card Battle",
+  "networks": [
+    {
+      "name": "card_battle",
+      "front_man": "arena_master",
+      "hocon": "./card_battle.network.json",
+      "description": "Two agents duel on an open Card Battle board, one move at a time, and say why they chose each card.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What is the board right now?",
+        "Start a new match with the seed ember-7 and play Player A's turn.",
+        "Play the next two turns and tell me why each card was chosen.",
+        "Explain what Fracture does and when Player B should save it.",
+        "Play a full match from the seed ash-3 and tell me who wins.",
+        "Can I take one of the seats and play against an agent myself?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "card_battle",
+    "front_man": "arena_master",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#4a2f7a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "card_battle",
+        "front_man": "arena_master",
+        "aliases": [
+          "card_battle",
+          "arena_master"
+        ],
+        "url": "card_battle"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_arena_state",
+      "play_card",
+      "end_turn",
+      "start_match"
+    ]
+  }
+}

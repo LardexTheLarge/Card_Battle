@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "card_battle"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

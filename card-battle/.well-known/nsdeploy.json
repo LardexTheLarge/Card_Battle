@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "card_battle",
+      "front_man": "arena_master",
+      "aliases": [
+        "card_battle",
+        "arena_master"
+      ],
+      "url": "card_battle"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

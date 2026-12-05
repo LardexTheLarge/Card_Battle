@@ -1,0 +1,16 @@
+{
+  "name": "card-battle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Card Battle - a deterministic two-player card duel played by browser agents.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check:network": "node scripts/check-network.mjs"
+  }
+}
