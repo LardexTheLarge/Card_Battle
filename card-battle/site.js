@@ -13,7 +13,7 @@ import { App } from "./app.js";
 export class AssistantMount {
   /** The first chat message once the visitor has a key. */
   static GREETING =
-    "I run the Card Battle table. Ask me for a match and I will hand each seat's move to its own agent, then tell you what they played and why. I can also explain a card or reset the table with a seed you pick.";
+    "I run the Card Battle table. Both seats are agents: I hand each turn to that seat's agent, then tell you what it played and why. Ask me to explain a card or to start a new match.";
 
   /**
    * The confirmation dialog's words for each irreversible action. A card play is a
@@ -50,26 +50,48 @@ export class AssistantMount {
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = !booted.engine.mockLLM
         && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
-      status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
-        : "Assistant connected to this table.";
-      if (!needsKey) {
+      AssistantMount.needsKey = needsKey;
+      if (needsKey) {
+        // The runtime's own setup text points at settings this page does not have.
+        AssistantMount.replaceGreeting(
+          "No AI provider key is saved in this browser, so the agents cannot play. Open setup to add a key and start a match.",
+        );
+        AssistantMount.fail("No AI provider key is saved in this browser, so the agents cannot play.");
+      } else {
+        status.textContent = "Agents connected to this table.";
         AssistantMount.greet();
       }
       return booted.engine;
     } catch (error) {
-      status.textContent = "The assistant could not load. You can still play on the board above.";
+      AssistantMount.fail("The agents could not load, so this match cannot start.");
       console.error("Assistant startup failed", error);
       return null;
     }
   }
 
+  /** Show the table's blocking error line with a link back to setup. */
+  static fail(message) {
+    const status = document.querySelector("#assistant-status");
+    if (status) status.textContent = "The agents are not running.";
+    const box = document.querySelector("#agent-error");
+    if (!box) return;
+    box.hidden = false;
+    box.textContent = "";
+    const link = document.createElement("a");
+    link.href = "index.html";
+    link.textContent = "Open setup.";
+    box.append(document.createTextNode(`${message} `), link);
+  }
+
   /** Replace the runtime's general first chat message with GREETING. */
   static greet() {
+    AssistantMount.replaceGreeting(AssistantMount.GREETING);
+  }
+
+  /** Replace the runtime's first chat message with this page's own words. */
+  static replaceGreeting(text) {
     const first = document.querySelector("#ns-msgs .ns-msg.bot");
-    if (first) {
-      first.textContent = AssistantMount.GREETING;
-    }
+    if (first) first.textContent = text;
   }
 
   /**
@@ -221,7 +243,110 @@ export class AssistantMount {
   }
 }
 
+/**
+ * Plays the match without waiting to be asked.
+ *
+ * The setup page opens the table with ?play=1. From then on each turn is handed to
+ * the arena master, which delegates it to the seat whose turn it is. The loop stops
+ * when the match ends, the agents stop making progress, or the move or time budget
+ * runs out, and says which.
+ */
+class AutoPlay {
+  static MAX_MOVES = 20;
+  static TIME_BUDGET_MS = 8 * 60 * 1000;
+
+  static async start() {
+    const root = document.querySelector("#agent-app");
+    const run = root && root.__nsRunTurn;
+    if (typeof run !== "function") {
+      return AutoPlay.stop("The agents did not attach to this table.");
+    }
+
+    const deadline = Date.now() + AutoPlay.TIME_BUDGET_MS;
+    let stalled = 0;
+
+    AutoPlay.clear();
+    AutoPlay.note("The agents are taking the seats…");
+
+    for (let move = 0; move < AutoPlay.MAX_MOVES; move += 1) {
+      if (Date.now() > deadline) {
+        AutoPlay.note("The table paused the agents after their time budget ran out. Ask the arena master to continue the match.");
+        return;
+      }
+
+      const before = App.page.getState();
+      if (before.phase === "over") return AutoPlay.finish(before);
+
+      const seat = before.players[before.activeSeat];
+      AutoPlay.note(`Agents playing — turn ${before.turn} of ${before.turnLimit}. ${seat.name} to move.`);
+
+      let ran = false;
+      try {
+        ran = await run(AutoPlay.prompt(before, seat));
+      } catch (error) {
+        console.error("Auto-play turn failed", error);
+      }
+      if (!ran) return AutoPlay.stop("The agents could not take a turn.");
+
+      const after = App.page.getState();
+      if (after.phase === "over") return AutoPlay.finish(after);
+
+      if (after.revision === before.revision) {
+        stalled += 1;
+        if (stalled >= 2) {
+          return AutoPlay.stop("The agents stopped without moving. Their last message says why.");
+        }
+      } else {
+        stalled = 0;
+      }
+    }
+
+    AutoPlay.note(`The table paused the agents after ${AutoPlay.MAX_MOVES} moves. Ask the arena master to continue the match.`);
+  }
+
+  /** Hide an earlier failure now that the table is running again. */
+  static clear() {
+    const box = document.querySelector("#agent-error");
+    if (box) {
+      box.hidden = true;
+      box.textContent = "";
+    }
+    const status = document.querySelector("#assistant-status");
+    if (status) status.textContent = "Agents connected to this table.";
+  }
+
+  /** One seat's turn, written for the arena master. */
+  static prompt(view, seat) {
+    return [
+      `Turn ${view.turn} of ${view.turnLimit}. ${seat.name} is to move.`,
+      `Take ${seat.name}'s turn now with that seat's agent: read the board, play the best legal card or cards, then end the turn.`,
+      "Do not start a new match. Reply with the card played, the score and whose turn it is.",
+    ].join(" ");
+  }
+
+  static finish(view) {
+    const result =
+      view.winner === "draw"
+        ? "The match ended in a draw."
+        : `${view.players[view.winner].name} won the match.`;
+    AutoPlay.note(result);
+  }
+
+  /** Stop, and say plainly that the agents are not running and where to fix it. */
+  static stop(message) {
+    AutoPlay.note(`Agents stopped. ${message}`);
+    AssistantMount.fail(message);
+  }
+
+  static note(text) {
+    const target = document.querySelector("#match-message");
+    if (target) target.textContent = text;
+  }
+}
+
 // Boot only in a browser. Node tests import this file to check the dialog's words.
 if (typeof window !== "undefined") {
-  await AssistantMount.start();
+  const engine = await AssistantMount.start();
+  const play = new URLSearchParams(window.location.search).get("play") === "1";
+  if (engine && play && !AssistantMount.needsKey) AutoPlay.start();
 }

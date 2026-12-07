@@ -12,7 +12,7 @@
 export const STABILITY_MAX = 20;
 export const ENERGY_PER_TURN = 3;
 export const HAND_LIMIT = 7;
-export const TURN_LIMIT = 60;
+export const TURN_LIMIT = 20;
 
 /** Card definitions. Ids are the wire format; names and text are what players see. */
 export const CARDS = {
@@ -234,7 +234,8 @@ function dealDamage(state, targetSeat, amount, { pierce = false } = {}) {
   if (remaining > 0) {
     target.stability = Math.max(0, target.stability - remaining);
   }
-  return amount - remaining;
+  // The damage that reached stability; shield absorbed the rest.
+  return remaining;
 }
 
 function heal(state, seat, amount) {

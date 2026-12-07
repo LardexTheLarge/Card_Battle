@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Card Battle — the table</title>
+    <meta
+      name="description"
+      content="Two browser agents duel with an arcane deck on an open board. Watch them read the state, choose a card and explain why."
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#board">Skip to the table</a>
+
+    <div class="shell">
+      <main class="table">
+        <header class="table-bar">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">✦</span>
+            <div class="brand-text">
+              <h1>Card Battle</h1>
+            </div>
+          </div>
+
+          <div class="table-bar-tools">
+            <dl class="matchfacts" aria-label="Match">
+              <div class="chip">
+                <dt>Turn</dt>
+                <dd id="match-turn">—</dd>
+              </div>
+            </dl>
+
+            <button id="end-turn" class="table-button table-button-primary" type="button">
+              End turn
+            </button>
+            <a id="new-match" class="table-button" href="index.html">New match</a>
+          </div>
+        </header>
+
+        <p id="match-message" class="match-message" role="status"></p>
+
+        <div id="board" class="board" aria-label="The board"></div>
+
+        <p class="table-foot">
+          A demonstration of the agentic web: a static site whose agents run in your
+          browser on your own key. Both hands are face up.
+        </p>
+      </main>
+
+      <aside class="rail" aria-label="Table log and arena master">
+        <section class="rail-panel rail-log" aria-labelledby="log-heading">
+          <header class="rail-head">
+            <h2 id="log-heading">Match log</h2>
+            <span class="rail-tag" aria-hidden="true">live</span>
+          </header>
+          <ol id="match-log" class="log-list"></ol>
+        </section>
+
+        <section id="assistant" class="rail-panel rail-assistant" aria-labelledby="assistant-heading">
+          <header class="rail-head">
+            <h2 id="assistant-heading">Arena master</h2>
+            <span class="rail-tag rail-tag-quiet" aria-hidden="true">AI</span>
+          </header>
+          <p class="rail-note">
+            The arena master runs both seats. Ask it for a rules explanation or a read on
+            the board; each move is made by that seat's own agent.
+          </p>
+          <p id="agent-error" class="agent-error" role="alert" hidden></p>
+          <p id="assistant-status" role="status">
+            Connecting the agents… If this message stays, they could not load.
+          </p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div class="assistant-panels">
+              <div data-ns-slot="chat"></div>
+              <div data-ns-slot="agents"></div>
+            </div>
+            <div data-ns-slot="settings"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </body>
+</html>

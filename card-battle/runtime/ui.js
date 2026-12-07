@@ -683,6 +683,10 @@ export function mountApp(root, { engine, trace, manifest, connect = null }) {
     }
     return true;
   }
+  // The hosting page may run a turn itself (Card Battle starts the agents as soon as
+  // its table opens). It resolves true when a turn ran and false when it refused.
+  root.__nsRunTurn = (text) => runUserTurn(text);
+
   const send = () => {
     const text = (input.value || "").trim();
     if (!text) return false;

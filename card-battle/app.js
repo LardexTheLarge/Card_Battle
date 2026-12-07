@@ -12,6 +12,7 @@
  */
 
 import { CARDS, ENERGY_PER_TURN, HAND_LIMIT, TURN_LIMIT, applyAction, createMatch, openView } from "./engine.js";
+import { centerColumn, playerPanel } from "./card-ui.js";
 
 const DEFAULT_SEED = "card-battle-1";
 const SEED_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/;
@@ -29,7 +30,7 @@ class ArenaPage {
   /* Lifecycle                                                         */
   /* ---------------------------------------------------------------- */
 
-  /** Start the first match, seeded from the URL so a shared link replays it. */
+  /** Start the match, seeded from the URL the setup page opened. */
   mount() {
     if (this.mounted) return;
     this.mounted = true;
@@ -96,7 +97,7 @@ class ArenaPage {
         `${this.match.players[seat].name} cannot play ${card.name} now: it costs ${card.cost} energy and ${this.match.players[seat].name} has ${this.match.players[seat].energy}. Channel first, or play another card.`,
       );
     }
-    return { ok: true, seat, card };
+    return { ok: true, seat, card, cardId: hand[handIndex] };
   }
 
   /** Whether an end-turn call would be accepted. */
@@ -149,6 +150,9 @@ class ArenaPage {
     this.lastMove = {
       seat: check.seat,
       card: check.card.name,
+      cardId: check.cardId,
+      cost: check.card.cost,
+      text: check.card.text,
       turn: this.match.turn,
       revision: this.match.revision,
     };
@@ -169,7 +173,7 @@ class ArenaPage {
     const result = applyAction(this.match, check.seat, { type: "end_turn" });
     if (!result.ok) return refuse(result.error);
     this.match = result.state;
-    this.lastMove = { seat: check.seat, card: "End turn", turn: this.match.turn, revision: this.match.revision };
+    this.lastMove = null;
     this.render();
     return {
       ok: true,
@@ -179,13 +183,27 @@ class ArenaPage {
     };
   }
 
+  /**
+   * Take one energy this turn. The seat agents use it from their legal action list;
+   * the page no longer has a button for it.
+   */
+  channel() {
+    if (!this.match) return refuse("There is no match on this page.");
+    if (this.match.phase === "over") return refuse("The match is over.");
+    const result = applyAction(this.match, this.match.activeSeat, { type: "channel" });
+    if (!result.ok) return refuse(result.error);
+    this.match = result.state;
+    this.render();
+    return { ok: true, revision: this.match.revision, board: openView(this.match) };
+  }
+
   /** Replace the match with a fresh one from `seed`. Irreversible. */
   startMatch(args = {}) {
     const check = this.checkStartMatch(args);
     if (!check.ok) return check;
     this.match = createMatch({ seed: check.seed });
     this.matchNumber += 1;
-    this.lastMove = { seat: null, card: "New match", turn: 1, revision: this.match.revision };
+    this.lastMove = null;
     this.render();
     return {
       ok: true,
@@ -202,22 +220,11 @@ class ArenaPage {
 
   bindDom() {
     if (typeof document === "undefined") return;
-    const form = document.querySelector("#new-match");
-    if (form) {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const input = document.querySelector("#new-seed");
-        const seed = (input?.value || "card-battle").trim();
-        const result = this.startMatch({ seed, expectedRevision: this.match.revision });
-        if (!result.ok) {
-          const message = document.querySelector("#new-match-message");
-          if (message) message.textContent = result.reason;
-          return;
-        }
-        if (input) input.value = "";
-        const message = document.querySelector("#new-match-message");
-        if (message) message.textContent = `New match from seed "${result.seed}".`;
-        writeSeedToUrl(result.seed);
+    const endButton = document.querySelector("#end-turn");
+    if (endButton) {
+      endButton.addEventListener("click", () => {
+        const result = this.endTurn({ expectedRevision: this.match.revision });
+        this.announce(result, "Turn ended.");
       });
     }
   }
@@ -228,14 +235,13 @@ class ArenaPage {
     const board = document.querySelector("#board");
     if (!board) return;
 
-    setText("#match-seed", view.seed);
     setText("#match-turn", `${view.turn} / ${TURN_LIMIT}`);
-    setText("#match-number", `#${this.matchNumber}`);
 
+    const table = { ...view, lastMove: this.lastMove, turnLimit: TURN_LIMIT };
     board.replaceChildren(
-      playerPanel(view, "A", this),
-      centerColumn(view, this),
-      playerPanel(view, "B", this),
+      playerPanel(table, "A", this),
+      centerColumn(table),
+      playerPanel(table, "B", this),
     );
 
     const log = document.querySelector("#match-log");
@@ -255,120 +261,27 @@ class ArenaPage {
         status.textContent =
           view.winner === "draw"
             ? "The match ended in a draw."
-            : `${view.players[view.winner].name} won. Start a new match to play again.`;
+            : `${view.players[view.winner].name} won.`;
       } else {
-        status.textContent = `${view.players[view.activeSeat].name} is to move on turn ${view.turn}.`;
+        status.textContent = `${view.players[view.activeSeat].name} to move · turn ${view.turn} of ${TURN_LIMIT}`;
       }
     }
 
-    if (view.winner) writeSeedToUrl(view.seed);
+    const endButton = document.querySelector("#end-turn");
+    endButton?.toggleAttribute("disabled", view.phase === "over");
+
+    if (view.phase === "over") writeSeedToUrl(view.seed);
+  }
+
+  /** Report what a board button did in the page's message line. */
+  announce(result, successText) {
+    announce(result, successText);
   }
 }
 
 /* ------------------------------------------------------------------ */
 /* Rendering helpers                                                   */
 /* ------------------------------------------------------------------ */
-
-function playerPanel(view, seat, page) {
-  const player = view.players[seat];
-  const active = view.activeSeat === seat && view.phase === "playing";
-
-  const panel = element("section", `seat ${active ? "seat-active" : ""}`);
-  panel.append(
-    element("h2", "", player.name),
-    element(
-      "p",
-      "seat-stats",
-      `Stability ${player.stability} / 20 · Shield ${player.shield} · Energy ${player.energy}`,
-    ),
-  );
-
-  const bar = element("div", "stability-bar");
-  const fill = element("div", "stability-fill");
-  fill.style.width = `${Math.max(0, Math.min(100, (player.stability / 20) * 100))}%`;
-  bar.append(fill);
-  panel.append(bar);
-
-  const hand = element("div", "hand");
-  player.hand.forEach((card, handIndex) => {
-    const cardEl = element("article", "card");
-    cardEl.append(
-      element("h3", "", card.name),
-      element("p", "card-cost", `${card.cost} energy`),
-      element("p", "card-text", card.text),
-    );
-    if (active && view.phase === "playing") {
-      const button = element("button", "card-play", `Play ${card.name}`);
-      button.type = "button";
-      button.addEventListener("click", () => {
-        const result = page.playCard({ handIndex, expectedRevision: page.match.revision });
-        announce(result, `${card.name} played.`);
-      });
-      cardEl.append(button);
-    }
-    hand.append(cardEl);
-  });
-  if (player.hand.length === 0) hand.append(element("p", "hand-empty", "No cards in hand."));
-  panel.append(hand);
-
-  panel.append(
-    element(
-      "p",
-      "seat-piles",
-      `Deck ${player.deckCount} · Discard ${player.discardCount} · Hand ${player.handCount}`,
-    ),
-  );
-  return panel;
-}
-
-function centerColumn(view, page) {
-  const column = element("section", "centre");
-  const legal = view.legalActions;
-
-  if (view.phase === "playing" && legal.some((action) => action.type === "end_turn")) {
-    const endButton = element("button", "end-turn", `End ${view.players[view.activeSeat].name}'s turn`);
-    endButton.type = "button";
-    endButton.addEventListener("click", () => {
-      const result = page.endTurn({ expectedRevision: page.match.revision });
-      announce(result, "Turn ended.");
-    });
-    column.append(endButton);
-
-    const channel = legal.find((action) => action.type === "channel");
-    if (channel) {
-      const channelButton = element("button", "channel", "Channel 1 energy");
-      channelButton.type = "button";
-      channelButton.addEventListener("click", () => {
-        // Channel goes through the engine directly: it is a legal action the page's own
-        // buttons may take, and the agents get it from their legal action list.
-        const state = page.match;
-        const result = applyAction(state, state.activeSeat, { type: "channel" });
-        if (!result.ok) {
-          announce(result, "");
-          return;
-        }
-        page.match = result.state;
-        page.render();
-      });
-      column.append(channelButton);
-    }
-  }
-
-  if (view.phase === "over") {
-    const banner = element("p", "board-over", view.winner === "draw" ? "Draw." : `${view.players[view.winner].name} wins.`);
-    column.append(banner);
-  }
-
-  const status = element("p", "board-status", "");
-  status.id = "match-status";
-  column.append(status);
-
-  const move = view.lastMove
-    ? `Last: ${view.lastMove.seat || "table"} played ${view.lastMove.card} (revision ${view.lastMove.revision}).`
-    : "No moves yet.";
-  column.append(element("p", "board-last", move));
-  return column;
-}
 
 function announce(result, successText) {
   if (typeof document === "undefined") return;
@@ -380,13 +293,6 @@ function announce(result, successText) {
 function setText(selector, text) {
   const node = document.querySelector(selector);
   if (node) node.textContent = text;
-}
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 /* ------------------------------------------------------------------ */
