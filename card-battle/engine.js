@@ -11,8 +11,12 @@
 
 export const STABILITY_MAX = 20;
 export const ENERGY_PER_TURN = 3;
-export const HAND_LIMIT = 7;
-export const TURN_LIMIT = 20;
+/** Cards in hand at the start of a turn: the hand is topped back up to this. */
+export const HAND_SIZE = 4;
+/** No seat ever holds more than one turn's worth of cards. */
+export const HAND_LIMIT = HAND_SIZE;
+/** Rounds. Both seats move in each round, so the fifth round is the last. */
+export const TURN_LIMIT = 5;
 
 /** Card definitions. Ids are the wire format; names and text are what players see. */
 export const CARDS = {
@@ -64,12 +68,40 @@ export const CARDS = {
     text: "Draw a card.",
     effect: { kind: "draw", amount: 1 },
   },
+  "ember-whip": {
+    name: "Ember Whip",
+    cost: 1,
+    text: "Deal 2 damage.",
+    effect: { kind: "damage", amount: 2 },
+  },
+  "iron-verdict": {
+    name: "Iron Verdict",
+    cost: 3,
+    text: "Deal 9 damage.",
+    effect: { kind: "damage", amount: 9 },
+  },
+  "veil-of-thorns": {
+    name: "Veil of Thorns",
+    cost: 3,
+    text: "Gain 10 shield.",
+    effect: { kind: "shield", amount: 10 },
+  },
+  "second-wind": {
+    name: "Second Wind",
+    cost: 2,
+    text: "Restore 6 stability.",
+    effect: { kind: "heal", amount: 6 },
+  },
 };
 
-/** Both seats play the same twelve-card list, so neither seat is favoured. */
+/** Both seats play the same twenty-card list, so neither seat is favoured. */
 export const DECK_LIST = Object.freeze([
   "spark-lance",
   "spark-lance",
+  "spark-lance",
+  "ember-whip",
+  "ember-whip",
+  "ember-whip",
   "bulwark",
   "bulwark",
   "mend",
@@ -77,8 +109,12 @@ export const DECK_LIST = Object.freeze([
   "overload",
   "overload",
   "fracture",
+  "fracture",
   "aegis-ward",
+  "iron-verdict",
   "siphon",
+  "veil-of-thorns",
+  "second-wind",
   "echo-step",
 ]);
 
@@ -177,7 +213,7 @@ export function createMatch(options = {}) {
   for (const seat of SEATS) {
     const player = state.players[seat];
     player.deck = rng.shuffle(DECK_LIST);
-    for (let i = 0; i < 4; i += 1) drawCard(state, seat);
+    drawToHand(state, seat);
   }
   rng.commit();
 
@@ -210,6 +246,19 @@ function drawCard(state, seat) {
   const cardId = player.deck.shift();
   player.hand.push(cardId);
   return cardId;
+}
+
+/**
+ * Top `seat`'s hand back up to `HAND_SIZE`, drawing from the deck (and reshuffling the
+ * discard pile when it runs dry). Returns how many cards were drawn.
+ */
+function drawToHand(state, seat) {
+  let drawn = 0;
+  while (state.players[seat].hand.length < HAND_SIZE) {
+    if (drawCard(state, seat) === null) break;
+    drawn += 1;
+  }
+  return drawn;
 }
 
 function discardFromHand(state, seat, handIndex) {
@@ -259,6 +308,8 @@ function checkEnd(state) {
     state.phase = "over";
     state.winner = "A";
   } else if (state.turn > TURN_LIMIT) {
+    // The fifth round is the last: the seat that left its opponent with less stability
+    // takes the match. Equal stability is a draw.
     state.phase = "over";
     state.winner = a === b ? "draw" : a > b ? "A" : "B";
   }
@@ -396,17 +447,18 @@ function applyEndTurn(state, seat) {
   if (state.phase === "over") return { ok: true, state };
 
   state.activeSeat = opponentOf(seat);
-  state.turn += 1;
+  // A turn is a round: both seats move, so the number only advances back at seat A.
+  if (state.activeSeat === SEATS[0]) state.turn += 1;
   const next = state.players[state.activeSeat];
   next.energy = ENERGY_PER_TURN;
   next.channeledThisTurn = false;
   // Shield does not persist across the opponent's turn.
   next.shield = 0;
-  drawCard(state, state.activeSeat);
+  const drawn = drawToHand(state, state.activeSeat);
   pushLog(
     state,
     null,
-    `Turn ${state.turn}: ${next.name} draws and has ${next.energy} energy.`,
+    `Turn ${state.turn}: ${next.name} draws ${drawn} card${drawn === 1 ? "" : "s"} and has ${next.energy} energy.`,
   );
   checkEnd(state);
   return { ok: true, state };

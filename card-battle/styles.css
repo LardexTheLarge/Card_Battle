@@ -22,7 +22,7 @@
   --font-display: ui-serif, Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --hand-w: clamp(88px, min(9vw, 17vh), 142px);
+  --hand-w: clamp(108px, min(11vw, 19.5vh), 164px);
 }
 
 * {
@@ -86,7 +86,7 @@ summary:focus-visible {
 
 .shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 520px);
   height: 100vh;
   height: 100dvh;
 }
@@ -529,7 +529,7 @@ summary:focus-visible {
 
 .tcg-frame {
   display: grid;
-  grid-template-rows: 2.05fr auto auto minmax(0, 0.72fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
   border-radius: 5px;
@@ -537,74 +537,51 @@ summary:focus-visible {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
 }
 
-.tcg-art {
-  position: relative;
-  background-image:
-    linear-gradient(180deg, rgb(8 6 15 / 0%) 45%, rgb(8 6 15 / 60%) 100%),
-    var(--card-art);
-  background-size: cover;
-  background-position: center 28%;
-  background-color: #1a1430;
+.tcg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 2.8cqw 3cqw 1.8cqw;
+  background: linear-gradient(180deg, #1a1329, #0e0a17);
+  border-bottom: 1px solid rgb(255 255 255 / 9%);
 }
 
 .tcg-cost {
-  position: absolute;
-  top: 4.5%;
-  left: 5%;
   display: grid;
   place-items: center;
-  width: 11cqw;
-  height: 11cqw;
+  width: 16cqw;
+  height: 16cqw;
   border-radius: 50%;
   border: 1px solid #2a1e0c;
   background: radial-gradient(circle at 35% 28%, #fff9e6, #dcb56b 55%, #8a6a2c 100%);
   color: #241a08;
-  font: 800 6.4cqw/1 var(--font-ui);
+  font: 800 9.5cqw/1 var(--font-ui);
   box-shadow:
     0 0 0 1px rgb(255 245 215 / 55%) inset,
     0 2px 5px rgb(0 0 0 / 55%);
 }
 
 .tcg-domain {
-  position: absolute;
-  top: 4.5%;
-  right: 5%;
   display: grid;
   place-items: center;
-  width: 8cqw;
-  height: 8cqw;
+  width: 10cqw;
+  height: 10cqw;
   border-radius: 50%;
   border: 1px solid rgb(0 0 0 / 50%);
   background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--domain) 65%, #fff), var(--domain));
   color: #fff6e2;
-  font: 4.4cqw/1 var(--font-ui);
+  font: 5.4cqw/1 var(--font-ui);
   text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 18%) inset;
 }
 
-.tcg-band {
-  margin: 0;
-  padding: 1.7cqw 2.6cqw;
-  border-top: 1px solid rgb(0 0 0 / 55%);
-  border-bottom: 1px solid rgb(0 0 0 / 55%);
-  background: linear-gradient(
-    90deg,
-    var(--domain) 0%,
-    color-mix(in srgb, var(--domain) 45%, #0b0812) 100%
-  );
-  color: #f8efdb;
-  font: 700 3.2cqw/1 var(--font-ui);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
-}
-
 .tcg-name {
   margin: 0;
-  padding: 1.6cqw 2.6cqw;
+  padding: 2.6cqw 3cqw;
   background: linear-gradient(180deg, #f5ecd8, #e2d5bb);
   color: #1d1529;
-  font: 700 5cqw/1.12 var(--font-display);
+  font: 700 8.4cqw/1.1 var(--font-display);
   letter-spacing: 0.01em;
   border-bottom: 1px solid rgb(0 0 0 / 35%);
 }
@@ -613,12 +590,12 @@ summary:focus-visible {
   display: grid;
   align-content: center;
   margin: 0;
-  padding: 2.2cqw 2.8cqw;
+  padding: 3.6cqw;
   background:
     radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 45%), transparent 65%),
     linear-gradient(180deg, #e9dec6, #d7c8aa);
   color: #2b2135;
-  font: 4.3cqw/1.32 var(--font-display);
+  font: 8.6cqw/1.32 var(--font-display);
 }
 
 .tcg-foot {
@@ -626,10 +603,10 @@ summary:focus-visible {
   align-items: center;
   justify-content: space-between;
   margin: 0;
-  padding: 1.3cqw 2.6cqw;
+  padding: 1.4cqw 3cqw;
   background: #0c0914;
   color: #9c8db8;
-  font: 600 2.4cqw/1 var(--font-ui);
+  font: 600 2.8cqw/1 var(--font-ui);
   letter-spacing: 0.14em;
 }
 
@@ -638,36 +615,30 @@ summary:focus-visible {
   filter: brightness(1.5);
 }
 
-.tcg-play {
-  position: absolute;
-  right: 6%;
-  bottom: 12%;
-  z-index: 2;
-  padding: 2.2cqw 4cqw;
-  border-radius: 999px;
-  border: 1px solid #2a1e0c;
-  background: linear-gradient(180deg, #f3d78f, var(--gold));
-  color: #241a08;
-  font: 800 3.6cqw/1 var(--font-ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  box-shadow: 0 4px 10px rgb(0 0 0 / 55%);
+/* Cards are played by dragging them onto the middle plate. */
+.tcg-draggable {
+  cursor: grab;
 }
 
-.hand-slot:hover .tcg-play,
-.hand-slot:focus-within .tcg-play {
-  opacity: 1;
-  transform: none;
+.tcg-draggable:active {
+  cursor: grabbing;
 }
 
-@media (hover: none) {
-  .tcg-play {
-    opacity: 1;
-    transform: none;
-  }
+.tcg-draggable:hover {
+  transform: translateY(-2px);
+}
+
+.tcg-dragging {
+  opacity: 0.4;
+}
+
+/* A card the seat cannot pay for right now: still visible, clearly out of reach. */
+.tcg-dimmed {
+  filter: saturate(0.5) brightness(0.78);
+}
+
+.hand-slot-idle {
+  cursor: default;
 }
 
 .tcg-sr {
@@ -737,6 +708,24 @@ summary:focus-visible {
   align-self: stretch;
   padding-left: 22px;
   border-left: 1px solid #16283d;
+}
+
+/* The drop target lights up while a card is over it. */
+.plate-drop {
+  border-color: var(--gold);
+  background:
+    radial-gradient(120% 130% at 50% 8%, #153353 0%, #0c1e31 62%, #081322 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(217 192 138 / 45%),
+    0 0 44px -14px rgb(217 192 138 / 70%);
+}
+
+.plate-hint {
+  margin: 0;
+  font: 700 8px/1.4 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #5d7a99;
 }
 
 .plate-caption {
@@ -921,6 +910,15 @@ summary:focus-visible {
 
 /* The model settings live on the setup page, so the table never shows them. */
 #agent-app [data-ns-slot="settings"] {
+  display: none;
+}
+
+/* The runtime's "Agents working for you" map is not part of this table. */
+#agent-app aside.ns-agents {
+  display: none;
+}
+
+.assistant-panels [data-ns-slot="agents"]:empty {
   display: none;
 }
 
@@ -1383,7 +1381,6 @@ input::placeholder {
 @media (prefers-reduced-motion: reduce) {
   .hand-slot,
   .tcg-card,
-  .tcg-play,
   .zone {
     transition: none;
   }
@@ -1393,7 +1390,7 @@ input::placeholder {
 
 @media (max-width: 1180px) {
   .shell {
-    grid-template-columns: minmax(0, 1fr) 310px;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 400px);
   }
 
   .zone {

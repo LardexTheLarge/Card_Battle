@@ -166,6 +166,23 @@ class ArenaPage {
     };
   }
 
+  /**
+   * Play a card dropped on the middle plate. The payload carries the seat and revision
+   * the card was lifted from, so a drop after the board moved is refused instead of
+   * being applied to whatever card now sits at that index.
+   */
+  dropCard(args = {}) {
+    if (!this.match) return refuse("There is no match on this page.");
+    if (this.match.phase === "over") return refuse("The match is over. Start a new match to play again.");
+    if (args.seat !== this.match.activeSeat) {
+      return refuse(`It is ${this.match.players[this.match.activeSeat].name}'s turn.`);
+    }
+    if (args.revision !== this.match.revision) {
+      return refuse(staleRevision(this.match, args.revision));
+    }
+    return this.playCard({ handIndex: args.handIndex, expectedRevision: this.match.revision });
+  }
+
   /** End the active seat's turn. */
   endTurn(args = {}) {
     const check = this.checkEndTurn(args);
@@ -235,12 +252,13 @@ class ArenaPage {
     const board = document.querySelector("#board");
     if (!board) return;
 
-    setText("#match-turn", `${view.turn} / ${TURN_LIMIT}`);
+    // The turn number ticks past the limit when the last round closes; show the limit.
+    setText("#match-turn", `${Math.min(view.turn, TURN_LIMIT)} / ${TURN_LIMIT}`);
 
     const table = { ...view, lastMove: this.lastMove, turnLimit: TURN_LIMIT };
     board.replaceChildren(
       playerPanel(table, "A", this),
-      centerColumn(table),
+      centerColumn(table, this),
       playerPanel(table, "B", this),
     );
 

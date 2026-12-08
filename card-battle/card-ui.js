@@ -5,9 +5,9 @@
  * plate in the middle, each seat's hand fanned across its own half of the table,
  * and piles stacked at the corner of the plate.
  *
- * Every card is drawn as a framed trading card: art window, cost gem, domain mark, type
- * band, name plate, rules box and a footer. The DOM is built here so app.js stays about
- * the match, not about markup.
+ * Every card is drawn as a framed trading card: a cost gem, a domain mark, a name plate,
+ * a rules box and a footer. Cards carry no art: the name, cost and rules are the card.
+ * A playable card is dragged from the hand onto the middle plate to play it.
  */
 
 /**
@@ -23,6 +23,10 @@ export const CARD_META = {
   "aegis-ward": { domain: "ward", type: "Aegis", sigil: "❖", number: "006" },
   siphon: { domain: "blood", type: "Leechcraft", sigil: "❂", number: "007" },
   "echo-step": { domain: "frost", type: "Illusion", sigil: "✧", number: "008" },
+  "ember-whip": { domain: "ember", type: "Evocation", sigil: "✦", number: "009" },
+  "iron-verdict": { domain: "void", type: "Judgement", sigil: "◈", number: "010" },
+  "veil-of-thorns": { domain: "ward", type: "Warding", sigil: "❖", number: "011" },
+  "second-wind": { domain: "verdant", type: "Restoration", sigil: "❧", number: "012" },
 };
 
 const FALLBACK_META = { domain: "void", type: "Arcana", sigil: "✦", number: "000" };
@@ -65,6 +69,15 @@ export function playerPanel(view, seat, page) {
   hand.setAttribute("aria-label", `${player.name}'s hand, ${player.handCount} cards, face up`);
   const count = player.hand.length;
 
+  // Only cards the seat can pay for right now can leave the hand.
+  const playable = new Set(
+    active
+      ? (view.legalActions || [])
+          .filter((action) => action.type === "play_card")
+          .map((action) => action.handIndex)
+      : [],
+  );
+
   player.hand.forEach((card, handIndex) => {
     const slot = element("div", "hand-slot");
     const offset = handIndex - (count - 1) / 2;
@@ -73,15 +86,15 @@ export function playerPanel(view, seat, page) {
     slot.style.setProperty("--z", String(10 + handIndex));
     slot.setAttribute("role", "listitem");
 
+    const draggable = playable.has(handIndex);
     slot.append(
       cardFrame(card, {
-        playable: active,
-        onPlay: () => {
-          const result = page.playCard({ handIndex, expectedRevision: page.match.revision });
-          page.announce(result, `${card.name} played.`);
-        },
+        draggable,
+        dimmed: active && !draggable,
+        dragPayload: { seat, handIndex, revision: view.revision },
       }),
     );
+    if (!draggable) slot.classList.add("hand-slot-idle");
     hand.append(slot);
   });
 
@@ -109,23 +122,26 @@ function pile(label, count, kind) {
   return node;
 }
 
-/** One card, drawn as a framed trading card. */
-export function cardFrame(card, { playable = false, onPlay = null } = {}) {
+/**
+ * One card, drawn as a framed trading card with no art. A playable card is draggable;
+ * `dragPayload` travels to the drop zone on the middle plate.
+ */
+export function cardFrame(card, { draggable = false, dimmed = false, dragPayload = null } = {}) {
   const meta = CARD_META[card.cardId] || FALLBACK_META;
   const article = element("article", `tcg-card domain-${meta.domain}`);
   article.dataset.card = card.cardId;
-  article.style.setProperty("--card-art", `url("art/${card.cardId}.jpg")`);
+  if (dimmed) article.classList.add("tcg-dimmed");
 
   const frame = element("div", "tcg-frame");
 
-  const art = element("div", "tcg-art");
+  const head = element("div", "tcg-head");
   const cost = element("span", "tcg-cost", String(card.cost));
-  cost.setAttribute("aria-hidden", "true");
+  cost.title = `Costs ${card.cost} energy`;
+  cost.setAttribute("aria-label", `Costs ${card.cost} energy`);
   const domain = element("span", "tcg-domain", meta.sigil);
   domain.setAttribute("aria-hidden", "true");
-  art.append(cost, domain);
+  head.append(cost, domain);
 
-  const band = element("p", "tcg-band", meta.type);
   const name = element("h3", "tcg-name", card.name);
   const text = element("p", "tcg-text", card.text);
   const foot = element("p", "tcg-foot");
@@ -134,15 +150,20 @@ export function cardFrame(card, { playable = false, onPlay = null } = {}) {
     element("span", "tcg-foot-mark", meta.sigil),
   );
 
-  frame.append(art, band, name, text, foot);
+  frame.append(head, name, text, foot);
   article.append(frame);
 
-  if (playable && onPlay) {
-    const button = element("button", "tcg-play", "Play");
-    button.type = "button";
-    button.setAttribute("aria-label", `Play ${card.name}, cost ${card.cost}`);
-    button.addEventListener("click", onPlay);
-    article.append(button);
+  if (draggable && dragPayload) {
+    article.draggable = true;
+    article.classList.add("tcg-draggable");
+    article.addEventListener("dragstart", (event) => {
+      if (!event.dataTransfer) return;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("application/x-card-battle", JSON.stringify(dragPayload));
+      event.dataTransfer.setData("text/plain", card.name);
+      article.classList.add("tcg-dragging");
+    });
+    article.addEventListener("dragend", () => article.classList.remove("tcg-dragging"));
   }
 
   article.append(
@@ -153,14 +174,16 @@ export function cardFrame(card, { playable = false, onPlay = null } = {}) {
 
 /**
  * The battlefield plate in the middle: the card that just resolved, filling the width
- * of the Rift, with the table's status line beside it.
+ * of the Rift, with the table's status line beside it. It is also the drop zone: a card
+ * dragged up from the active seat's hand is played when it lands here.
  */
-export function centerColumn(view) {
+export function centerColumn(view, page = null) {
   const rift = element("section", "rift");
   rift.dataset.active = view.activeSeat;
 
   const plate = element("div", "plate plate-last");
   plate.append(element("p", "plate-kicker", "Last card played"));
+  bindDropZone(plate, page, view);
 
   const body = element("div", "plate-body");
   const entry = view.lastMove;
@@ -187,10 +210,42 @@ export function centerColumn(view) {
   const status = element("p", "plate-status", "");
   status.id = "match-status";
   side.append(status);
+  if (view.phase !== "over") {
+    side.append(element("p", "plate-hint", "Drag a card here to play it."));
+  }
 
   plate.append(body, side);
   rift.append(plate);
   return rift;
+}
+
+/** Turn a dragged card into a play when it is dropped on the plate. */
+function bindDropZone(plate, page, view) {
+  if (!page || view.phase === "over") return;
+  const clear = () => plate.classList.remove("plate-drop");
+
+  plate.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    plate.classList.add("plate-drop");
+  });
+  plate.addEventListener("dragleave", (event) => {
+    if (!plate.contains(event.relatedTarget)) clear();
+  });
+  plate.addEventListener("drop", (event) => {
+    event.preventDefault();
+    clear();
+    const raw = event.dataTransfer?.getData("application/x-card-battle");
+    if (!raw) return;
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const result = page.dropCard(payload);
+    page.announce(result, result.ok ? `${result.played} played.` : "That card could not be played.");
+  });
 }
 
 function element(tag, className, text) {

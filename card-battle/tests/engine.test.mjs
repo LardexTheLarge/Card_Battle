@@ -6,7 +6,9 @@ import {
   DECK_LIST,
   ENERGY_PER_TURN,
   HAND_LIMIT,
+  HAND_SIZE,
   STABILITY_MAX,
+  TURN_LIMIT,
   applyAction,
   createMatch,
   isLegal,
@@ -26,7 +28,7 @@ function craft({ hand = ["spark-lance"], energy = 3, foeStability = STABILITY_MA
 }
 
 test("the deck list is coherent", () => {
-  assert.equal(DECK_LIST.length, 12);
+  assert.equal(DECK_LIST.length, 20);
   for (const cardId of DECK_LIST) {
     assert.ok(CARDS[cardId], `missing card definition for ${cardId}`);
   }
@@ -42,7 +44,7 @@ test("the same seed always builds the same match", () => {
   assert.deepEqual(one, two);
   assert.equal(one.players.A.hand.length, 4);
   assert.equal(one.players.B.hand.length, 4);
-  assert.equal(one.players.A.deck.length + one.players.A.hand.length, 12);
+  assert.equal(one.players.A.deck.length + one.players.A.hand.length, 20);
 });
 
 test("different seeds deal different opening hands", () => {
@@ -164,19 +166,49 @@ test("channel works once per turn and then disappears from the legal set", () =>
   assert.equal(second.ok, false);
 });
 
-test("ending a turn hands over energy, shield timing and the draw", () => {
+test("ending a turn hands over energy, shield timing and a full hand", () => {
   const state = craft({ hand: ["bulwark"], energy: 3 });
   const played = applyAction(state, "A", { type: "play_card", handIndex: 0 });
   assert.equal(played.state.players.A.shield, 4);
 
-  const before = played.state.players.B.hand.length;
-  const ended = applyAction(played.state, "A", { type: "end_turn" });
+  // Empty B's hand: the hand-over must deal it back up to a full four cards.
+  const handed = structuredClone(played.state);
+  handed.players.B.hand = [];
+  const before = handed.players.B.deck.length;
+
+  const ended = applyAction(handed, "A", { type: "end_turn" });
   assert.equal(ended.ok, true);
   assert.equal(ended.state.activeSeat, "B");
   assert.equal(ended.state.players.B.energy, ENERGY_PER_TURN);
-  assert.equal(ended.state.players.B.hand.length, before + 1);
+  assert.equal(ended.state.players.B.hand.length, HAND_SIZE);
+  assert.equal(ended.state.players.B.deck.length, before - HAND_SIZE);
+  assert.equal(ended.state.turn, 1, "the turn number only advances back at seat A");
   // A's shield survives B's turn: it is what A gained it for.
   assert.equal(ended.state.players.A.shield, 4);
+});
+
+test("every turn deals the seat's hand back up to four cards", () => {
+  const state = createMatch({ seed: "deal-four" });
+  assert.equal(state.players.A.hand.length, HAND_SIZE);
+  assert.equal(state.players.A.deck.length + state.players.A.hand.length, DECK_LIST.length);
+});
+
+test("the match ends after five rounds and the healthier seat wins", () => {
+  let state = createMatch({ seed: "five-rounds" });
+  state.players.A.stability = 12;
+  state.players.B.stability = 7;
+
+  let guard = 0;
+  while (state.phase === "playing" && guard < 40) {
+    guard += 1;
+    const result = applyAction(state, state.activeSeat, { type: "end_turn" });
+    assert.equal(result.ok, true, result.error);
+    state = result.state;
+  }
+
+  assert.equal(state.phase, "over");
+  assert.equal(state.turn, TURN_LIMIT + 1);
+  assert.equal(state.winner, "A", "the seat that left its opponent with less stability wins");
 });
 
 test("the hand limit is enforced when a turn ends", () => {
@@ -213,7 +245,7 @@ test("a seat never sees the opponent's hand or either deck", () => {
     assert.equal(typeof cardId, "string");
   }
   assert.ok(!serialized.includes("deck\":"), "no deck array is exposed");
-  assert.equal(state.players.A.deck.length, 8, "eight cards remain after the four-card deal");
+  assert.equal(state.players.A.deck.length, 16, "sixteen cards remain after the four-card deal");
   assert.ok(!serialized.includes(JSON.stringify(state.players.A.deck)));
   assert.ok(!serialized.includes(JSON.stringify(state.players.B.deck)));
 });
