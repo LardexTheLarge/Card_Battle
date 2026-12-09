@@ -128,3 +128,18 @@ alongside any HOCON change.
 
 `serve.mjs` is for local checks. A real static host must send the same CORS, CSP and caching
 headers listed above, and must serve `.well-known/` paths without rewriting them.
+
+### GitHub Pages
+
+`.github/workflows/pages.yml` publishes this folder to GitHub Pages on every push to `main`
+that touches `card-battle/`. It uploads `card-battle/` as the site root, so the page sits at
+`https://<user>.github.io/<repo>/` and not under a `card-battle/` subfolder.
+
+To turn it on once: open the repository on GitHub, then **Settings → Pages**, and set
+**Source** to **GitHub Actions**. The first deploy starts on the next push, or run the
+workflow by hand from the **Actions** tab.
+
+GitHub Pages cannot set response headers. It does send `Access-Control-Allow-Origin: *` on
+plain GET requests, so other agent sites can still read the public files. It cannot send the
+sandbox worker's `Content-Security-Policy`; the game runs without it, but that hardening
+step is missing on Pages. `.nojekyll` is in this folder so `.well-known/` is served.
