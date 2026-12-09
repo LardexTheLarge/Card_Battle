@@ -23,18 +23,9 @@ export class AssistantMount {
    */
   /** The ready-made requests under the chat box, so nobody has to type one. */
   static SUGGESTIONS = [
-    [
-      "Start next turn",
-      "Take the next turn. Read the board, have the seat whose turn it is play its best legal card, then end the turn.",
-    ],
-    [
-      "Read the board",
-      "Read the board and tell me each seat's stability, shield and energy, whose turn it is, and what the active seat can play now.",
-    ],
-    [
-      "Explain my hand",
-      "Explain the cards in the active seat's hand: what each one costs, what it does and whether the seat can pay for it now.",
-    ],
+    ["Start next turn", "Play the next turn."],
+    ["Read the board", "Read the board in one short line."],
+    ["Explain my hand", "Explain the active hand in three short lines."],
   ];
 
   static DIALOGS = {
@@ -68,6 +59,7 @@ export class AssistantMount {
       const needsKey = !booted.engine.mockLLM
         && (!booted.engine.byokKey || booted.engine.byokKey === "demo");
       AssistantMount.needsKey = needsKey;
+      AssistantMount.moveDevPanel();
       if (needsKey) {
         // The runtime's own setup text points at settings this page does not have.
         AssistantMount.replaceGreeting(
@@ -85,6 +77,79 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Move the agent graph and the execution log into a movable window, so the
+   * developer button no longer pushes them under the table. It does not block the
+   * board: the window is not modal, so the table stays clickable.
+   */
+  static moveDevPanel() {
+    const app = document.querySelector("#agent-app");
+    const panel = app?.querySelector(".ns-dev");
+    const toggle = app?.querySelector("#ns-devtoggle");
+    if (!app || !panel || !toggle) return;
+
+    const dialog = document.createElement("dialog");
+    dialog.className = "dev-dialog";
+    dialog.id = "dev-dialog";
+    dialog.setAttribute("aria-label", "Developer panel");
+
+    const head = document.createElement("header");
+    head.className = "dev-dialog-head";
+    const title = document.createElement("span");
+    title.className = "dev-dialog-title";
+    title.textContent = "Agent graph, origins and execution log";
+    const host = document.createElement("span");
+    host.className = "dev-dialog-host";
+    host.textContent = window.location.host;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "dev-dialog-close";
+    close.textContent = "Close";
+    close.addEventListener("click", () => dialog.close());
+    head.append(title, host, close);
+    dialog.append(head, panel);
+    app.append(dialog);
+    AssistantMount.makeDraggable(dialog, head);
+
+    // A fresh button drops the runtime's own toggle, which only set a CSS flag.
+    const button = toggle.cloneNode(true);
+    toggle.replaceWith(button);
+    const show = (on) => {
+      button.classList.toggle("on", on);
+      if (on) dialog.show();
+      else if (dialog.open) dialog.close();
+    };
+    button.addEventListener("click", () => show(!dialog.open));
+    dialog.addEventListener("close", () => button.classList.remove("on"));
+  }
+
+  /** Let the developer window be dragged by its head, and keep it on screen. */
+  static makeDraggable(dialog, handle) {
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button")) return;
+      const rect = dialog.getBoundingClientRect();
+      const grabX = event.clientX - rect.left;
+      const grabY = event.clientY - rect.top;
+      handle.setPointerCapture(event.pointerId);
+      const move = (moveEvent) => {
+        const left = Math.max(0, Math.min(moveEvent.clientX - grabX, window.innerWidth - 120));
+        const top = Math.max(0, Math.min(moveEvent.clientY - grabY, window.innerHeight - 60));
+        dialog.style.transform = "none";
+        dialog.style.left = `${left}px`;
+        dialog.style.top = `${top}px`;
+      };
+      const end = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+      event.preventDefault();
+    });
   }
 
   /** Put the suggested requests under the chat thread, above the input bar. */
@@ -118,8 +183,9 @@ export class AssistantMount {
     }
   }
 
-  /** Show the table's blocking error line with a link back to setup. */
+  /** Show the table's blocking error line with a link back to setup, and say it in the chat. */
   static fail(message) {
+    postFeed("gm", message);
     const status = document.querySelector("#assistant-status");
     if (status) status.textContent = "The agents are not running.";
     const box = document.querySelector("#agent-error");
@@ -315,7 +381,6 @@ class AutoPlay {
     let stalled = 0;
 
     AutoPlay.clear();
-    AutoPlay.note("The agents are taking the seats…");
 
     for (let move = 0; move < AutoPlay.MAX_MOVES; move += 1) {
       if (Date.now() > deadline) {
@@ -324,11 +389,9 @@ class AutoPlay {
       }
 
       const before = App.page.getState();
-      if (before.phase === "over") return AutoPlay.finish(before);
+      if (before.phase === "over") return;
 
       const seat = before.players[before.activeSeat];
-      AutoPlay.note(`Agents playing — turn ${before.turn} of ${before.turnLimit}. ${seat.name} to move.`);
-
       let ran = false;
       try {
         ran = await run(AutoPlay.prompt(before, seat));
@@ -338,7 +401,7 @@ class AutoPlay {
       if (!ran) return AutoPlay.stop("The agents could not take a turn.");
 
       const after = App.page.getState();
-      if (after.phase === "over") return AutoPlay.finish(after);
+      if (after.phase === "over") return;
 
       if (after.revision === before.revision) {
         stalled += 1;
@@ -364,21 +427,9 @@ class AutoPlay {
     if (status) status.textContent = "Agents connected to this table.";
   }
 
-  /** One seat's turn, written for the arena master. */
+  /** One seat's turn, written short for the arena master. */
   static prompt(view, seat) {
-    return [
-      `Turn ${view.turn} of ${view.turnLimit}. ${seat.name} is to move.`,
-      `Take ${seat.name}'s turn now with that seat's agent: read the board, play the best legal card or cards, then end the turn.`,
-      "Do not start a new match. Reply with the card played, the score and whose turn it is.",
-    ].join(" ");
-  }
-
-  static finish(view) {
-    const result =
-      view.winner === "draw"
-        ? "The match ended in a draw."
-        : `${view.players[view.winner].name} won the match.`;
-    AutoPlay.note(result);
+    return `Turn ${Math.min(view.turn, view.turnLimit)}/${view.turnLimit}. ${seat.name} to move. Play this seat's turn, then end it. Do not start a new match. Reply in one short line.`;
   }
 
   /** Stop, and say plainly that the agents are not running and where to fix it. */

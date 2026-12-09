@@ -238,7 +238,6 @@ function bindDropZone(plate, page, view) {
       return;
     }
     const result = page.dropCard(payload);
-    // A played card is reported by the seat's own line in the chat.
     if (!result.ok) page.announce(result, "That card could not be played.");
   });
 }

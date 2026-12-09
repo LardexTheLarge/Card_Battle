@@ -24,7 +24,6 @@ class ArenaPage {
     this.match = null;
     this.matchNumber = 0;
     this.lastMove = null;
-    this.lastStatus = null;
     this.mounted = false;
   }
 
@@ -158,7 +157,6 @@ class ArenaPage {
       turn: this.match.turn,
       revision: this.match.revision,
     };
-    postFeed(check.seat.toLowerCase(), `plays ${check.card.name}.`);
     this.render();
     return {
       ok: true,
@@ -281,25 +279,13 @@ class ArenaPage {
       );
     }
 
-    // The turn line lives in the chat, so it is written once per change, not per render.
-    const status =
-      view.phase === "over"
-        ? view.winner === "draw"
-          ? "The match ended in a draw."
-          : `${view.players[view.winner].name} won.`
-        : `${view.players[view.activeSeat].name} to move · turn ${Math.min(view.turn, TURN_LIMIT)} of ${TURN_LIMIT}`;
-    if (status !== this.lastStatus) {
-      this.lastStatus = status;
-      postFeed("gm", status);
-    }
-
     const endButton = document.querySelector("#end-turn");
     endButton?.toggleAttribute("disabled", view.phase === "over");
 
     if (view.phase === "over") writeSeedToUrl(view.seed);
   }
 
-  /** Report what a board button did in the page's message line. */
+  /** Report a refused or failed move as a game master line in the chat. */
   announce(result, successText) {
     announce(result, successText);
   }

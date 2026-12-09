@@ -86,7 +86,7 @@ summary:focus-visible {
 
 .shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 520px);
+  grid-template-columns: minmax(0, 1fr) clamp(420px, 34vw, 660px);
   height: 100vh;
   height: 100dvh;
 }
@@ -239,7 +239,7 @@ summary:focus-visible {
 .zone {
   position: relative;
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr) 118px;
+  grid-template-columns: 224px minmax(0, 1fr) 118px;
   align-items: stretch;
   gap: 16px;
   min-height: 0;
@@ -271,10 +271,10 @@ summary:focus-visible {
 .nameplate {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-content: space-between;
+  align-content: center;
   align-self: stretch;
-  gap: 8px 10px;
-  padding: 14px 14px 16px;
+  gap: 6px 10px;
+  padding: 10px 12px 12px;
   border: 1px solid #17293f;
   border-radius: 12px;
   background: linear-gradient(180deg, #0d1c2f, #0a1524);
@@ -298,8 +298,8 @@ summary:focus-visible {
 .nameplate-sigil {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1px solid rgb(217 192 138 / 45%);
   background: radial-gradient(circle at 40% 30%, #1d3450, #0a1524 72%);
@@ -337,8 +337,8 @@ summary:focus-visible {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  margin: 2px 0 0;
-  padding-top: 10px;
+  margin: 0;
+  padding-top: 8px;
   border-top: 1px solid #16283d;
 }
 
@@ -349,15 +349,15 @@ summary:focus-visible {
 }
 
 .stat dt {
-  font: 700 7.5px/1.3 var(--font-ui);
-  letter-spacing: 0.1em;
+  font: 700 9.5px/1.3 var(--font-ui);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-faint);
 }
 
 .stat dd {
   margin: 0;
-  font: 700 21px/1 var(--font-mono);
+  font: 700 24px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1126,6 +1126,167 @@ summary:focus-visible {
   cursor: progress;
 }
 
+/* ---------------- Developer window ---------------- */
+
+#agent-app .dev-dialog {
+  position: fixed;
+  left: 50%;
+  top: 7vh;
+  margin: 0;
+  transform: translateX(-50%);
+  width: clamp(520px, 46vw, 780px);
+  max-width: calc(100vw - 24px);
+  max-height: min(74vh, 760px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(217 192 138 / 35%);
+  border-radius: 12px;
+  background: #0a1727;
+  color: var(--ink);
+  box-shadow: 0 24px 60px -20px #000;
+  /* The window is not modal, so the game stays usable; this keeps it above the cards. */
+  z-index: 200;
+}
+
+#agent-app .dev-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#agent-app .dev-dialog::backdrop {
+  background: rgb(3 9 16 / 25%);
+}
+
+.dev-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #0b1a2c;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dev-dialog-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 9px/1.4 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.dev-dialog-host {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 11px/1.3 var(--font-mono);
+  color: var(--ink-faint);
+}
+
+.dev-dialog-close {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 700 9px/1.2 var(--font-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dev-dialog-close:hover {
+  border-color: rgb(217 192 138 / 55%);
+  color: var(--gold-bright);
+}
+
+/* The runtime only shows this panel behind a data flag; in the window it is always on. */
+#agent-app .dev-dialog .ns-dev {
+  display: flex;
+  flex: 1 1 auto;
+  grid-column: auto;
+  grid-row: auto;
+  height: min(62vh, 620px);
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+}
+
+/* The runtime's light log parts, read on the table's dark window. */
+#agent-app .dev-dialog .ns-graph,
+#agent-app .dev-dialog .ns-log {
+  border-color: var(--line);
+  background: #081422;
+  color: var(--ink-soft);
+}
+
+#agent-app .dev-dialog .ns-node,
+#agent-app .dev-dialog .ns-tbox {
+  border-color: var(--line);
+  background: #0e2034;
+  color: var(--ink-soft);
+}
+
+#agent-app .dev-dialog .ns-row {
+  background: #0e2034;
+  color: var(--ink-soft);
+}
+
+#agent-app .dev-dialog .ns-row pre {
+  border-color: var(--line);
+  background: #081422;
+  color: var(--ink-soft);
+}
+
+#agent-app .dev-dialog button {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0e2034;
+  color: var(--ink-soft);
+  font: 700 9px/1.2 var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The header must shrink, so the developer button is never pushed off the rail. */
+#agent-app .ns-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#agent-app .ns-breadcrumb {
+  flex: 1 1 40px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#agent-app .ns-devtoggle {
+  flex: 0 0 auto;
+}
+
+#agent-app .ns-llmbadge {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------------- Confirmation dialog ---------------- */
 
 body > dialog {
@@ -1504,7 +1665,7 @@ a.setup-button {
   }
 
   .zone {
-    grid-template-columns: 184px minmax(0, 1fr) 108px;
+    grid-template-columns: 200px minmax(0, 1fr) 104px;
     gap: 12px;
   }
 }

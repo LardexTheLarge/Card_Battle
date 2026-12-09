@@ -43,7 +43,7 @@ export function flushFeed() {
 
 function feedLine(seat, text) {
   const line = document.createElement("div");
-  line.className = `ns-msg feed feed-${seat}`;
+  line.className = `ns-msg bot feed feed-${seat}`;
   const who = document.createElement("span");
   who.className = "feed-who";
   who.textContent = FEED_NAMES[seat] || seat;
