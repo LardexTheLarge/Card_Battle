@@ -173,9 +173,8 @@ export function cardFrame(card, { draggable = false, dimmed = false, dragPayload
 }
 
 /**
- * The battlefield plate in the middle: the card that just resolved, filling the width
- * of the Rift, with the table's status line beside it. It is also the drop zone: a card
- * dragged up from the active seat's hand is played when it lands here.
+ * The battlefield plate in the middle: the card that just resolved. It is also the drop
+ * zone: a card dragged up from the active seat's hand is played when it lands here.
  */
 export function centerColumn(view, page = null) {
   const rift = element("section", "rift");
@@ -206,15 +205,10 @@ export function centerColumn(view, page = null) {
     body.append(back, element("p", "plate-caption", "No card has resolved yet"));
   }
 
-  const side = element("div", "plate-side");
-  const status = element("p", "plate-status", "");
-  status.id = "match-status";
-  side.append(status);
+  plate.append(body);
   if (view.phase !== "over") {
-    side.append(element("p", "plate-hint", "Drag a card here to play it."));
+    plate.append(element("p", "plate-hint", "Drag a card here to play it."));
   }
-
-  plate.append(body, side);
   rift.append(plate);
   return rift;
 }
@@ -244,7 +238,8 @@ function bindDropZone(plate, page, view) {
       return;
     }
     const result = page.dropCard(payload);
-    page.announce(result, result.ok ? `${result.played} played.` : "That card could not be played.");
+    // A played card is reported by the seat's own line in the chat.
+    if (!result.ok) page.announce(result, "That card could not be played.");
   });
 }
 

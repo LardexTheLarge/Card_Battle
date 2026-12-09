@@ -13,6 +13,7 @@
 
 import { CARDS, ENERGY_PER_TURN, HAND_LIMIT, TURN_LIMIT, applyAction, createMatch, openView } from "./engine.js";
 import { centerColumn, playerPanel } from "./card-ui.js";
+import { postFeed } from "./feed.js";
 
 const DEFAULT_SEED = "card-battle-1";
 const SEED_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/;
@@ -23,6 +24,7 @@ class ArenaPage {
     this.match = null;
     this.matchNumber = 0;
     this.lastMove = null;
+    this.lastStatus = null;
     this.mounted = false;
   }
 
@@ -156,6 +158,7 @@ class ArenaPage {
       turn: this.match.turn,
       revision: this.match.revision,
     };
+    postFeed(check.seat.toLowerCase(), `plays ${check.card.name}.`);
     this.render();
     return {
       ok: true,
@@ -241,7 +244,7 @@ class ArenaPage {
     if (endButton) {
       endButton.addEventListener("click", () => {
         const result = this.endTurn({ expectedRevision: this.match.revision });
-        this.announce(result, "Turn ended.");
+        if (!result.ok) this.announce(result, "");
       });
     }
   }
@@ -267,22 +270,27 @@ class ArenaPage {
       log.replaceChildren(
         ...view.log.map((entry) => {
           const item = document.createElement("li");
-          item.textContent = entry.seat ? `${entry.seat}: ${entry.text}` : entry.text;
+          const seat = entry.seat === "A" || entry.seat === "B" ? entry.seat.toLowerCase() : "gm";
+          item.className = `log-line log-${seat}`;
+          const who = entry.seat ? view.players[entry.seat].name : "Table";
+          let text = entry.text;
+          if (entry.seat && text.startsWith(who)) text = text.slice(who.length).trim();
+          item.append(el("span", "log-who", who), el("span", "log-text", text));
           return item;
         }),
       );
     }
 
-    const status = document.querySelector("#match-status");
-    if (status) {
-      if (view.phase === "over") {
-        status.textContent =
-          view.winner === "draw"
-            ? "The match ended in a draw."
-            : `${view.players[view.winner].name} won.`;
-      } else {
-        status.textContent = `${view.players[view.activeSeat].name} to move · turn ${view.turn} of ${TURN_LIMIT}`;
-      }
+    // The turn line lives in the chat, so it is written once per change, not per render.
+    const status =
+      view.phase === "over"
+        ? view.winner === "draw"
+          ? "The match ended in a draw."
+          : `${view.players[view.winner].name} won.`
+        : `${view.players[view.activeSeat].name} to move · turn ${Math.min(view.turn, TURN_LIMIT)} of ${TURN_LIMIT}`;
+    if (status !== this.lastStatus) {
+      this.lastStatus = status;
+      postFeed("gm", status);
     }
 
     const endButton = document.querySelector("#end-turn");
@@ -302,10 +310,14 @@ class ArenaPage {
 /* ------------------------------------------------------------------ */
 
 function announce(result, successText) {
-  if (typeof document === "undefined") return;
-  const target = document.querySelector("#match-message");
-  if (!target) return;
-  target.textContent = result && result.ok ? successText : (result && result.reason) || "That move was refused.";
+  postFeed("gm", result && result.ok ? successText : (result && result.reason) || "That move was refused.");
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
 function setText(selector, text) {

@@ -93,7 +93,7 @@ summary:focus-visible {
 
 .table {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 10px;
   min-width: 0;
   min-height: 0;
@@ -213,17 +213,11 @@ summary:focus-visible {
   filter: none;
 }
 
-.form-message,
-.match-message {
+.form-message {
   min-height: 1.2em;
   margin: 0;
   font: 11.5px/1.4 var(--font-ui);
   color: var(--ink-soft);
-}
-
-.match-message {
-  padding: 0 2px;
-  color: var(--gold-bright);
 }
 
 /* ---------------- The board ---------------- */
@@ -245,8 +239,8 @@ summary:focus-visible {
 .zone {
   position: relative;
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr) 96px;
-  align-items: center;
+  grid-template-columns: 208px minmax(0, 1fr) 118px;
+  align-items: stretch;
   gap: 16px;
   min-height: 0;
   padding: 10px 16px;
@@ -277,12 +271,28 @@ summary:focus-visible {
 .nameplate {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  align-content: space-between;
+  align-self: stretch;
   gap: 8px 10px;
-  padding: 12px 14px;
+  padding: 14px 14px 16px;
   border: 1px solid #17293f;
   border-radius: 12px;
   background: linear-gradient(180deg, #0d1c2f, #0a1524);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+/* The seat that is to move carries the gold, so the plate needs no side note. */
+.zone-active .nameplate {
+  border-color: rgb(217 192 138 / 55%);
+  background: linear-gradient(180deg, rgb(217 192 138 / 22%), rgb(217 192 138 / 6%) 70%, #0a1524);
+  box-shadow:
+    inset 0 1px 0 rgb(255 245 215 / 18%),
+    0 0 24px -12px rgb(217 192 138 / 80%);
+}
+
+.zone-active .nameplate-name {
+  color: var(--gold-bright);
 }
 
 .nameplate-sigil {
@@ -367,7 +377,7 @@ summary:focus-visible {
 
 .hand-fan {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   min-width: 0;
   min-height: 0;
@@ -444,7 +454,7 @@ summary:focus-visible {
 .pile-back {
   display: grid;
   place-items: center;
-  width: 46px;
+  width: 58px;
   aspect-ratio: 5 / 7;
   border-radius: 5px;
   border: 1px solid #33456b;
@@ -452,7 +462,7 @@ summary:focus-visible {
     radial-gradient(70% 50% at 50% 30%, rgb(217 192 138 / 14%), transparent 70%),
     linear-gradient(150deg, #102338, #0a1524 55%, #122a44);
   color: var(--gold-dark);
-  font-size: 11px;
+  font-size: 14px;
   box-shadow:
     2px 2px 0 #0d1e31,
     4px 4px 0 #0a1626,
@@ -467,15 +477,15 @@ summary:focus-visible {
 }
 
 .pile-count {
-  font: 700 11px/1 var(--font-mono);
+  font: 700 15px/1 var(--font-mono);
   color: var(--ink);
 }
 
 .pile-label {
-  font: 700 7px/1.2 var(--font-ui);
-  letter-spacing: 0.14em;
+  font: 700 8.5px/1.2 var(--font-ui);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-soft);
 }
 
 /* ---------------- A trading card ---------------- */
@@ -666,12 +676,13 @@ summary:focus-visible {
   position: relative;
   display: grid;
   grid-template-areas:
-    "kicker kicker"
-    "body side";
-  grid-template-columns: minmax(0, 1fr) minmax(210px, 268px);
-  grid-template-rows: auto minmax(0, 1fr);
+    "kicker"
+    "body"
+    "hint";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 22px;
+  gap: 6px;
   min-height: 0;
   padding: 14px 22px;
   overflow: hidden;
@@ -700,14 +711,14 @@ summary:focus-visible {
   min-height: 0;
 }
 
-.plate-side {
-  grid-area: side;
-  display: grid;
-  align-content: center;
-  gap: 10px;
-  align-self: stretch;
-  padding-left: 22px;
-  border-left: 1px solid #16283d;
+.plate-hint {
+  grid-area: hint;
+  margin: 0;
+  text-align: center;
+  font: 700 8px/1.4 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #5d7a99;
 }
 
 /* The drop target lights up while a card is over it. */
@@ -720,24 +731,10 @@ summary:focus-visible {
     0 0 44px -14px rgb(217 192 138 / 70%);
 }
 
-.plate-hint {
-  margin: 0;
-  font: 700 8px/1.4 var(--font-ui);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #5d7a99;
-}
-
 .plate-caption {
   margin: 0;
   font: 11px/1.35 var(--font-ui);
   color: var(--ink-faint);
-}
-
-.plate-status {
-  margin: 0;
-  font: 12px/1.5 var(--font-ui);
-  color: var(--ink-soft);
 }
 
 .last-card {
@@ -850,13 +847,36 @@ summary:focus-visible {
   color: var(--ink-soft);
 }
 
-.log-list li {
+.log-line {
   padding: 3px 0 3px 10px;
   border-left: 1px solid #1a2c42;
 }
 
-.log-list li::first-letter {
+/* A log line is named in the speaker's own colour, as in the chat. */
+.log-line.log-a {
+  border-left-color: rgb(79 184 198 / 45%);
+}
+
+.log-line.log-b {
+  border-left-color: rgb(183 132 216 / 45%);
+}
+
+.log-line.log-gm {
+  border-left-color: rgb(241 220 174 / 30%);
+}
+
+.log-who {
+  margin-right: 5px;
+  font-weight: 700;
   color: var(--gold-bright);
+}
+
+.log-a .log-who {
+  color: #6fc7d4;
+}
+
+.log-b .log-who {
+  color: #c69ae2;
 }
 
 .rail-note {
@@ -1038,6 +1058,72 @@ summary:focus-visible {
 
 #agent-app .ns-consent-actions button {
   white-space: nowrap;
+}
+
+/* ---------------- The table's chat feed ---------------- */
+
+#ns-msgs .ns-msg.feed {
+  --feed: var(--gold);
+  display: grid;
+  align-self: stretch;
+  gap: 2px;
+  max-width: 100%;
+  padding: 6px 10px 7px;
+  border-left: 3px solid var(--feed);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--feed) 9%, transparent);
+  color: var(--ink);
+  font: 11.5px/1.45 var(--font-ui);
+  white-space: normal;
+}
+
+#ns-msgs .ns-msg.feed-gm {
+  --feed: #d9c08a;
+}
+
+#ns-msgs .ns-msg.feed-a {
+  --feed: #4fb8c6;
+}
+
+#ns-msgs .ns-msg.feed-b {
+  --feed: #b784d8;
+}
+
+.feed-who {
+  font: 700 7.5px/1.3 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--feed);
+}
+
+/* ---------------- Suggested requests ---------------- */
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 10px 0;
+  background: var(--ns-panelbg);
+}
+
+.chat-suggestions button {
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #0a1626;
+  color: var(--ink-soft);
+  font: 700 9.5px/1.1 var(--font-ui);
+  letter-spacing: 0.03em;
+}
+
+.chat-suggestions button:hover {
+  border-color: rgb(217 192 138 / 55%);
+  color: var(--gold-bright);
+}
+
+.chat-suggestions button:disabled {
+  opacity: 0.45;
+  cursor: progress;
 }
 
 /* ---------------- Confirmation dialog ---------------- */
@@ -1303,6 +1389,30 @@ input::placeholder {
   cursor: progress;
 }
 
+a.setup-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.setup-button-quiet {
+  border-color: var(--line);
+  background: #0a1626;
+  color: var(--ink-soft);
+}
+
+.setup-button-quiet:hover {
+  border-color: rgb(217 192 138 / 45%);
+  color: var(--gold-bright);
+  background: #0d1c2f;
+}
+
+.setup-fine-inline {
+  margin: 0;
+  font: 10.5px/1.5 var(--font-ui);
+  color: #4d6076;
+}
+
 .setup-status {
   min-height: 2.6em;
   margin: 0;
@@ -1394,7 +1504,7 @@ input::placeholder {
   }
 
   .zone {
-    grid-template-columns: 184px minmax(0, 1fr) 88px;
+    grid-template-columns: 184px minmax(0, 1fr) 108px;
     gap: 12px;
   }
 }
@@ -1446,21 +1556,6 @@ input::placeholder {
     height: auto;
     gap: 12px;
     padding: 0;
-  }
-
-  .plate {
-    grid-template-areas:
-      "kicker"
-      "body"
-      "side";
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-  }
-
-  .plate-side {
-    padding: 10px 0 0;
-    border-left: 0;
-    border-top: 1px solid #16283d;
   }
 
   .rail {

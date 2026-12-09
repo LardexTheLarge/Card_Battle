@@ -2,6 +2,7 @@
 //   <script type="module" src="site.js"></script>
 // The page needs the mount markup from templates/assistant-section.html.
 import { App } from "./app.js";
+import { flushFeed, postFeed } from "./feed.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -20,6 +21,22 @@ export class AssistantMount {
    * visible, repeatable move, so it needs no dialog; resetting the table discards a
    * match in progress, so it does.
    */
+  /** The ready-made requests under the chat box, so nobody has to type one. */
+  static SUGGESTIONS = [
+    [
+      "Start next turn",
+      "Take the next turn. Read the board, have the seat whose turn it is play its best legal card, then end the turn.",
+    ],
+    [
+      "Read the board",
+      "Read the board and tell me each seat's stability, shield and energy, whose turn it is, and what the active seat can play now.",
+    ],
+    [
+      "Explain my hand",
+      "Explain the cards in the active seat's hand: what each one costs, what it does and whether the seat can pay for it now.",
+    ],
+  ];
+
   static DIALOGS = {
     start_match: {
       title: "Start a new match?",
@@ -60,12 +77,44 @@ export class AssistantMount {
       } else {
         status.textContent = "Agents connected to this table.";
         AssistantMount.greet();
+        AssistantMount.addSuggestions();
       }
       return booted.engine;
     } catch (error) {
       AssistantMount.fail("The agents could not load, so this match cannot start.");
       console.error("Assistant startup failed", error);
       return null;
+    }
+  }
+
+  /** Put the suggested requests under the chat thread, above the input bar. */
+  static addSuggestions() {
+    const chat = document.querySelector("#agent-app .ns-chat");
+    const bar = chat?.querySelector(".ns-inputbar");
+    if (!chat || !bar || chat.querySelector(".chat-suggestions")) return;
+    const row = document.createElement("div");
+    row.className = "chat-suggestions";
+    row.setAttribute("aria-label", "Suggested requests");
+    for (const [label, prompt] of AssistantMount.SUGGESTIONS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => AssistantMount.ask(prompt));
+      row.append(button);
+    }
+    chat.insertBefore(row, bar);
+  }
+
+  /** Send one suggested request as if the visitor had typed it. */
+  static async ask(prompt) {
+    const run = document.querySelector("#agent-app")?.__nsRunTurn;
+    if (typeof run !== "function") return;
+    const buttons = [...document.querySelectorAll(".chat-suggestions button")];
+    for (const button of buttons) button.disabled = true;
+    try {
+      await run(prompt);
+    } finally {
+      for (const button of buttons) button.disabled = false;
     }
   }
 
@@ -339,14 +388,15 @@ class AutoPlay {
   }
 
   static note(text) {
-    const target = document.querySelector("#match-message");
-    if (target) target.textContent = text;
+    postFeed("gm", text);
   }
 }
 
 // Boot only in a browser. Node tests import this file to check the dialog's words.
 if (typeof window !== "undefined") {
   const engine = await AssistantMount.start();
+  // Lines the table wrote before the chat was mounted go in now, under the greeting.
+  flushFeed();
   const play = new URLSearchParams(window.location.search).get("play") === "1";
   if (engine && play && !AssistantMount.needsKey) AutoPlay.start();
 }
