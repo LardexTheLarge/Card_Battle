@@ -18,11 +18,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  # Build and upload in one job. The deploy waits for this job to finish, so the
+  # artifact is listed before deploy-pages asks for it. Running both in one job
+  # races: deploy-pages checks about 0.3s after the upload ends and can find
+  # nothing yet.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -35,6 +36,29 @@ jobs:
         with:
           path: card-battle
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Publish the site
         id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # A second try covers the case where the artifact list still lags. Do not
+      # upload again: a second artifact makes the lookup fail with two matches.
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      - name: Publish the site (second try)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Stop if both tries failed
+        if: steps.deployment.outcome == 'failure' && steps.deployment_retry.outcome == 'failure'
+        run: exit 1
